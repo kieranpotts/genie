@@ -1,5 +1,7 @@
 # Contributing
 
+<!-- Agents MUST read `./AGENTS.md`. This document is primarily for humans. -->
+
 > [!NOTE]
 > External contributions to this project are not accepted – this is a personal project. These contributing guidelines are for the benefit of the author.
 

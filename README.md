@@ -1,5 +1,7 @@
 # Genie [![CI check pipeline status][ci-badge]][ci-workflow]
 
+<!-- Agents MUST read `./AGENTS.md`. This document is primarily for humans. -->
+
 **🚧 UNDER CONSTRUCTION 🚧**
 
 **My hardened agent harness, built around the Pi coding agent framework.**
