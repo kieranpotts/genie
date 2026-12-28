@@ -165,6 +165,9 @@ as `npm run` aliases.
 - SHOULD write documentation prose as one line per paragraph, with no hard
   wrapping, and let the editor soft-wrap.
 
+- Agents SHOULD use `tmp/` at the repository root as their scratchpad. Create
+  the directory as needed. Git ignores its contents.
+
 ## References
 
 The following technical standards (TS) govern this project. Fetch and ingest
