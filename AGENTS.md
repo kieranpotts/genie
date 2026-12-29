@@ -29,7 +29,8 @@ Non-extension infrastructure for the secure local agent architecture lives under
 
 - **Bash** for the `run/` scripts, with **ShellCheck** for static analysis.
 
-- **Docker**, **Docker Compose**, and **LiteLLM** for the hardened infrastructure.
+- **Docker**, **Docker Compose**, and **LiteLLM** for the hardened
+  infrastructure.
 
 - The **pre-commit** framework for commit-message validation.
 
@@ -55,7 +56,8 @@ Non-extension infrastructure for the secure local agent architecture lives under
 - **`tsconfig.json`** — TypeScript config for the `noEmit` type-check (NodeNext,
   strict, `.ts` import extensions allowed). Not a build config.
 
-- **`lib/fn/`** — Shared shell library, sourced by `bin/genie` and `run/install`.
+- **`lib/fn/`** — Shared shell library, sourced by `bin/genie` and
+  `run/install`.
 
 - **`lib/var/`** — Shared shell variables (ANSI codes, blanked when stderr is
   not a terminal).
@@ -96,11 +98,14 @@ Non-extension infrastructure for the secure local agent architecture lives under
 - **`make check`** — Run the linter, then the type-check, then the tests. CI
   runs the same checks, and this is the command to run before committing.
 
-- **`shellcheck bin/genie run/install run/startup run/log run/lint run/fix run/test run/check run/typecheck lib/**/*.sh`** —
-  Lint the shell scripts.
+- **`shellcheck bin/genie run/install run/startup run/log run/lint run/fix run/format run/test run/check run/typecheck lib/**/*.sh`**
+  — Lint the shell scripts.
 
 The `lint`, `fix`, `typecheck`, `test`, and `check` scripts are also exposed
 as `npm run` aliases.
+
+- **`make format`** — Format the Markdown files, in place. To format only some
+  files, run `./run/format <file>...` directly.
 
 ## Rules
 
@@ -116,17 +121,17 @@ as `npm run` aliases.
   ship a new or updated extension inside the hardened image, or it will not
   reach the agent.
 
-- MUST keep tests under `test/extensions/<name>/`, mirroring the `src/extensions/`
-  layout, and never inside `src/`, so the Dockerfile's `COPY` lines never ship
-  them.
+- MUST keep tests under `test/extensions/<name>/`, mirroring the
+  `src/extensions/` layout, and never inside `src/`, so the Dockerfile's `COPY`
+  lines never ship them.
 
 - MUST keep non-extension infrastructure under `src/infrastructure/`.
   Infrastructure is not a Pi extension and is never `COPY`'d as one.
 
-- MUST add any new path the installed CLI needs at runtime to the `payload_paths`
-  allowlist in `lib/fn/install.sh`. That list is what gets installed. A file
-  outside it exists in the repository and nowhere else, and the failure is a
-  `genie` that works from a checkout and breaks once installed.
+- MUST add any new path the installed CLI needs at runtime to the
+  `payload_paths` allowlist in `lib/fn/install.sh`. That list is what gets
+  installed. A file outside it exists in the repository and nowhere else, and
+  the failure is a `genie` that works from a checkout and breaks once installed.
 
 - MUST NOT let the security-critical launch flags migrate out of `start-pi`.
   `--no-builtin-tools`, `--model`, and the project-trust decision live inside
