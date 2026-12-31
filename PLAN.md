@@ -185,12 +185,16 @@ it up. Skills that write dated documents, such as `decide`, `probe`, `refine`,
 - Use the caller's time zone. The container's clock is probably set to UTC, so
   its date can be a day out.
 
-### Let the caller define commands the agent can run
+### Let the caller choose which programs the agent can run
 
 The agent can't run anything, so it can't run tests, builds, or linters. That
 rules out seven skills: `code`, `fix`, `refactor`, `test`, `diagnose`, `spike`,
-and `teach`. The caller should be able to choose a set of commands for each run,
-with none by default.
+and `teach`. It also limits `validate`, which should use the software.
+
+The caller lists the programs that the agent can run, by name. The agent chooses
+the arguments. `diagnose` and `spike` need that freedom, because each experiment
+depends on the result of the last one. There is a default list, which the caller
+can add to, replace, or empty.
 
 An earlier version had an `audited-tools` extension with a command allowlist. It
 was removed because it ran in the agent's own process, and an allowed
@@ -199,21 +203,39 @@ MCP server for execution, to be built once a real task needed it. These skills
 are that task. The notes are in `TODO.md`, since deleted, and can be read with
 `git show c4a1490^:TODO.md`.
 
-**The allowlist is not the security boundary.** The agent can edit the tests and
-`package.json`, so allowing `npm test` lets it run any code it can write. The
-allowlist sets what the agent is meant to do. The container the commands run in
-must limit what they can do.
+**The list is not the security boundary.** Many ordinary programs can start
+others, such as `find -exec`, `make`, and `node -e`, and the agent can write the
+scripts that they run. Assume that the agent can run any program in the
+container. The list keeps a well-behaved agent on task, and makes the logs
+easier to read. The container has to limit the damage.
 
-- **Commands.** The caller gives each command a name and a fixed argument list,
-  such as `test` for `npm test`. The agent picks a name. It can't supply a shell
-  string, and any extra arguments need their own rules.
+- **Default list.** A starting point, to be tested against the skills:
+  - Reading and comparing: `ls`, `cat`, `head`, `tail`, `wc`, `file`, `stat`,
+    `find`, `grep`, `rg`, `diff`, `sort`, `uniq`, `cut`, `sed`, `awk`, and `jq`.
+  - Building and testing: `make`, `bash`, `node`, `npm`, `npx`, `python3`, and
+    `pytest`, where the image has them.
+  - Left out: `git`, because the caller handles version control, and network
+    clients such as `curl` and `ssh`.
+- **Programs that the caller adds.** Anything in the image can be listed, such
+  as Playwright. That would let `test` and `validate` use a web application, if
+  the image includes a browser.
+- **Shell syntax.** Decide whether a call is a program with a list of arguments,
+  or a shell command line. Pipes and redirection need the second. Checking only
+  the first word of a command line isn't enough, because `ls; other` passes.
 - **Configuration.** Keep it on the host, outside the workspace, so the agent
-  can't edit it.
+  can't edit it. The stack stays up between runs, so work out how one run's list
+  replaces the last one's.
 - **Isolation.** Run commands in their own container, behind the MCP gateway,
-  with no network, credentials, or Docker socket. Set limits on time, memory,
-  processes, and output. Log every call.
+  with no route to other hosts, no credentials, and no Docker socket. Allow
+  connections within the container, so a test can reach a local server. Set
+  limits on time, memory, processes, and output. Log every call.
+- **Long-running programs.** Testing a web application needs a server that keeps
+  running between calls. Decide how the agent starts and stops one, and stop
+  everything at the end of the run.
 - **Toolchain.** Each project needs its own runtime, so the caller also has to
   supply the image. With no network, dependencies must be installed beforehand.
+- **Screenshots.** Running a browser isn't enough to judge how a page looks. See
+  [Let the agent view images](#let-the-agent-view-images).
 - **Files.** The earlier design had no project mount, but tests need one. Decide
   whether commands get the real workspace or a disposable copy. With a copy,
   formatters and code generators can't save their changes.
@@ -224,6 +246,151 @@ must limit what they can do.
 
 This also reverses the "no execution of any kind" decision in
 [docs/solution.md](./docs/solution.md), which needs revising first.
+
+The grep tool above is still needed. A run may have no programs enabled, and the
+grep tool has to skip secret files, where the `grep` program doesn't.
+
+### Let the agent view images
+
+The `test` and `validate` skills should judge how software looks, as well as
+what it does. Without images, the agent can check a page's text and structure,
+but can miss overlapping content, missing styles, or an unreadable chart.
+
+An image would currently be lost at three points: no tool returns one,
+`mcp-client` discards it, and Pi treats every model as text-only.
+
+Test the model route first, because the rest depends on it. Send an image
+through LiteLLM to a vision model, with streaming and tools turned on.
+`litellm.config.yaml` warns that tool calls can fail silently in that mode, and
+images haven't been tried.
+
+- **Tool.** None of the 11 tools in the pinned `mcp/filesystem` image returns an
+  image. Newer versions are thought to have `read_media_file`. Confirm that when
+  re-pinning for `delete_file`, then add it to `--tools`. If it isn't there,
+  this needs a tool of our own.
+- **MCP client.** `flattenContent` in `tool-mapping.ts` replaces an image with
+  `[image content omitted]`, and `index.ts` returns only text. Pass through PNG
+  and JPEG images, up to a size limit. Keep the placeholder for everything else,
+  and say why an image was refused. Update the test that expects the
+  placeholder.
+- **Model.** Pi assumes that a model accepts only text unless its entry in
+  `models.json` has `"input": ["text", "image"]`. Add a separate role, such as
+  `visual-tester`, with its own LiteLLM route to a model that supports both
+  images and tools. `kimi-k2.7-code:cloud` reports both. Set a context window
+  that leaves room for images.
+- **Pi's version.** Pi's image handling was read in 0.75.5, not in the pinned
+  0.82.0. There, an image sent to a text-only model is replaced with a note that
+  it was omitted. Confirm that this still holds.
+- **Taking screenshots.** This needs the item above, with Playwright and a
+  browser in the command container. Save screenshots to the `/tmp` exchange
+  directory, mounted in both the command and MCP server containers. If commands
+  run on a disposable copy of the project, the MCP server can't see files saved
+  there.
+- **Secrets.** `secret-sentry` can't redact text inside an image, so a secret
+  shown on screen goes straight to the model, and off the host if the model is
+  cloud-backed. Use only test data and dummy credentials in the command
+  container.
+- **Untrusted input.** Text in an image can contain instructions written for the
+  agent, just as a file can.
+
+The first four items are useful without a browser, because the agent could then
+judge screenshots that the caller supplies.
+
+### Add hardened web access
+
+The `research` skill needs to search the web and read pages. Other skills, such
+as `decide` and `test`, use the web if they can. Genie has no web tools, and no
+network route for the agent.
+
+The main risk is a leak. The agent reads private files, and a web page can
+contain instructions written for it. If it can also choose a URL, it can send
+what it has read to anyone, in the URL itself. Reading only, with no uploads,
+doesn't prevent that.
+
+- **Tools.** Two are enough: one to search, and one to fetch a page as text. Run
+  them in their own container behind the MCP gateway. It is the only one with a
+  route to the internet, and it can't see the workspace.
+- **Off by default.** The caller turns it on for a run that needs it.
+- **Destinations.** The caller lists the domains that can be fetched. For open
+  research, where the domains aren't known, choose between:
+  - fetching only URLs that the search tool returned in the same run;
+  - having a person approve each new domain; and
+  - running without the private workspace, so there is nothing to leak.
+- **Requests.** Allow only `GET` over HTTPS, with no cookies, credentials, or
+  headers chosen by the agent. Limit the length of URLs and search queries, and
+  refuse any that contain something that looks like a secret.
+- **Internal addresses.** Refuse private, loopback, link-local, and cloud
+  metadata addresses. Check the address after the name is resolved, and again
+  for every redirect. Otherwise, the agent could reach the model proxy or the
+  local network.
+- **Responses.** Limit the size, time, and number of requests. Convert pages to
+  plain text, and drop hidden content. Mark the result as untrusted. This helps,
+  but doesn't make a page safe to obey.
+- **Search provider.** Its API key stays in the search container or the host
+  proxy. The agent never sees it.
+- **Logging.** Record every query and URL. These are what show a leak.
+- **Separation from commands.** The container that runs commands still has no
+  network. A run that needs both should be split into two.
+
+This reverses the "no web fetch" decision in
+[docs/solution.md](./docs/solution.md), which needs revising first.
+
+### Add built-in commands that map to the skills
+
+_The design is still to be worked out. This is a note to come back to it._
+
+Genie should have a command for each skill, such as `genie code` or
+`genie review`. The command does the preparation that a caller would otherwise
+have to script. For example, it would enable the project's test and build
+commands for the skills that need them.
+
+What a command might do:
+
+- Load the skill, and collect its inputs, such as a diff, a log, or an issue.
+- Mount the stores that the skill reads and writes.
+- Turn on only the programs and web access that the skill needs.
+- Read the result. Every non-interactive skill reports `Status: complete` or
+  `Status: aborted` on the first line. Genie could turn that into its exit code,
+  and treat a missing status as a failure.
+- Check the result, and hand it back for a person or a script to commit.
+
+Questions to settle:
+
+- How does Genie know each project's test and build commands? The project could
+  declare them, but the agent can edit files in the project.
+- Where does each skill's list of needs live: in Genie, or in the skill? The
+  `compatibility` field in `SKILL.md` lists tools, but isn't reliable enough
+  yet.
+- How does this fit with the TODO at the top of this file, about dropping the
+  command-line interface?
+
+### Integrate the skills' pipeline tools
+
+_This will happen eventually. How is still to be decided._
+
+The skills repository has scripts in
+[`pipeline/`](https://github.com/kieranpotts/skills/tree/latest/dev/pipeline)
+that do the fixed steps around six skills: `commit`, `fix`, `logchanges`,
+`resolve`, `review`, and `triage`. They collect inputs, check outputs, and
+deliver results, such as by making a commit or posting a review. For now, the
+caller runs them by hand, before and after the agent. Bring them into Genie, so
+that one tool runs the whole sequence.
+
+The built-in commands above are the likely place for them.
+
+Questions to settle:
+
+- Does Genie bundle the scripts, call them from a clone of the skills
+  repository, or replace them? Some of them share a schema with their skill, so
+  the two have to stay in step.
+- Where do they run? They need Git, and some need credentials for GitHub. The
+  agent must have neither, so they probably stay on the host, outside the
+  container.
+- Which steps need a person's approval? Making a commit, posting a review, and
+  updating an issue all have effects outside the run.
+- How do they exchange files with the agent? They already write to and read from
+  a directory for each run, which suits the
+  [`/tmp` exchange directory](#mount-an-optional-tmp-exchange-directory).
 
 ## Protect the project's files
 
