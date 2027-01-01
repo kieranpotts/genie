@@ -71,7 +71,7 @@ check_prerequisites() {
 #
 # Replaces any previous payload rather than merging over it, so a file deleted
 # from the repository does not survive in the install. That is the same reason
-# the extension installer in the `pi` repository removes its target first.
+# the extension installer in the `harness` repository removes its target first.
 #
 install_payload() {
   # A previous install may be either a directory (copy mode) or a symlink

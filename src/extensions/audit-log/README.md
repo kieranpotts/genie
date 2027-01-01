@@ -21,7 +21,7 @@ claim any more — see _What this extension cannot see_ below for the consequenc
 and read `secret-sentry`'s README alongside this one if you need the full
 picture of one call.
 
-[pi-secret-sentry]: https://github.com/kieranpotts/pi/blob/main/src/extensions/secret-sentry/README.md
+[pi-secret-sentry]: https://github.com/kieranpotts/harness/blob/main/src/extensions/secret-sentry/README.md
 
 ## What it does
 

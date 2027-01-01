@@ -19,7 +19,7 @@ by agents, and seamlessly supporting a mix of both local and cloud models.
 Together with my [agent skills][agent-skills] and
 [Modelfiles](ollama-modelfiles) for Ollama, this is my custom AI agent harness.
 For eyes-on, at-keyboard extensions to Pi itself (no hardening, just
-conveniences), see my [`pi`][pi-repo] repository instead.
+conveniences), see my [`harness`][pi-repo] repository instead.
 
 > [!WARNING]
 > These tools are built for my personal use and they are volatile. They may
@@ -294,4 +294,4 @@ Copyright © 2020-present Kieran Potts, [MIT license](./LICENSE.txt)
 [lite-llm]: https://www.litellm.ai/
 [ollama-modelfiles]: https://github.com/kieranpotts/modelfiles
 [pi]: https://pi.dev/
-[pi-repo]: https://github.com/kieranpotts/pi
+[pi-repo]: https://github.com/kieranpotts/harness

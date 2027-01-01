@@ -19,8 +19,8 @@ There is deliberately **no interactive confirmation** here. A prompt that nobody
 is present to answer could only ever time out and default-deny, which would make
 every mutating call fail rather than gate it — theatre, not a control. If you
 want an interactive, at-keyboard confirmation gate instead, see
-[`permission-gate`][pi-permission-gate] in the `pi` repository, which uses the
-same sensitive-file detection to route a call through a confirmation dialog
+[`permission-gate`][pi-permission-gate] in the `harness` repository, which uses
+the same sensitive-file detection to route a call through a confirmation dialog
 rather than to block it outright.
 
 **Every decision this extension makes is logged** — a refusal, and a redaction —
@@ -43,8 +43,8 @@ completeness does not depend on what any other extension does or in what order.
 See _What this extension logs_ below, and `audit-log`'s README for the
 complementary half of the trail.
 
-[pi-permission-gate]: https://github.com/kieranpotts/pi/blob/main/src/extensions/permission-gate/README.md
-[pi-audit-log]: https://github.com/kieranpotts/pi/blob/main/src/extensions/audit-log/README.md
+[pi-permission-gate]: https://github.com/kieranpotts/harness/blob/main/src/extensions/permission-gate/README.md
+[pi-audit-log]: https://github.com/kieranpotts/harness/blob/main/src/extensions/audit-log/README.md
 
 ## What it does
 
